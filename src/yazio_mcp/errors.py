@@ -12,6 +12,19 @@ class YazioError(Exception):
         super().__init__(self.default_message)
 
 
+class YazioConfigurationError(YazioError):
+    """Required settings are missing or invalid; names only, never values."""
+
+    code = "invalid_configuration"
+    default_message = (
+        "YAZIO settings are missing or invalid; check the environment variables"
+    )
+
+    def __init__(self, variables: list[str]) -> None:
+        super().__init__()
+        self.args = (f"{self.default_message}: {', '.join(variables)}",)
+
+
 class YazioAuthenticationError(YazioError):
     """Credentials or a refresh token were rejected."""
 
@@ -23,7 +36,9 @@ class YazioVersionBlockedError(YazioError):
     """The configured User-Agent identifies a retired client version."""
 
     code = "version_blocked"
-    default_message = "YAZIO rejected the configured client version"
+    default_message = (
+        "YAZIO rejected the client version; set YAZIO_USER_AGENT to a current one"
+    )
 
 
 class YazioHttpError(YazioError):

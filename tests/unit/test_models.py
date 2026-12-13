@@ -108,10 +108,8 @@ def test_consumed_items_keep_buckets_separate_and_normalize_timestamps() -> None
 
     assert items.products[0].date == datetime(2026, 8, 2, 16, 2, 48)
     assert isinstance(items.simple_products[0], SimpleProduct)
-    assert items.simple_products[0].model_extra == {
-        "id": "00000000-0000-0000-0000-000000000003",
-        "name": "Sanitized manual entry",
-    }
+    assert items.simple_products[0].id == "00000000-0000-0000-0000-000000000003"
+    assert items.simple_products[0].name == "Sanitized manual entry"
     assert items.recipe_portions[0].date == datetime(2026, 8, 2, 19, 30)
     assert items.model_extra == {"observed_extension": "accepted"}
 

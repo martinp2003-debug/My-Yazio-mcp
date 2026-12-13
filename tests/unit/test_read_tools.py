@@ -21,18 +21,30 @@ class FakeYazioGateway:
         self.items = ConsumedItems(products=[ConsumedProduct(id="entry-id")])
 
     async def get_user(self) -> UserProfile:
-        return UserProfile(country="FR")
+        return UserProfile.model_validate(
+            {
+                "country": "FR",
+                "first_name": "Private",
+                "email": "private@example.invalid",
+                "date_of_birth": "2000-01-01",
+                "private_extension": "hidden",
+            }
+        )
 
     async def get_user_daily_summary(self, day: date) -> DailySummary:
         return DailySummary.model_validate(
-            {"steps": 1234, "requested_day": day.isoformat()}
+            {
+                "steps": 1234,
+                "user": {"current_weight": 68},
+                "private_extension": day.isoformat(),
+            }
         )
 
     async def get_user_consumed_items(self, day: date) -> ConsumedItems:
         return ConsumedItems.model_validate(
             {
                 **self.items.model_dump(),
-                "requested_day": day.isoformat(),
+                "private_extension": day.isoformat(),
             }
         )
 
@@ -48,14 +60,15 @@ class FakeYazioGateway:
             ProductSearchResult.model_validate(
                 {
                     "product_id": "product-id",
-                    "received": [query, sex, countries, locales],
+                    "name": "|".join([query, sex, countries, locales or ""]),
+                    "private_extension": "hidden",
                 }
             )
         ]
 
     async def get_product(self, product_id: str) -> Product:
         return Product.model_validate(
-            {"name": "Sanitized product", "requested_id": product_id}
+            {"name": product_id, "private_extension": "hidden"}
         )
 
     async def add_consumed_product(self, item: ConsumedProductWrite) -> None:
@@ -112,25 +125,25 @@ async def test_read_tools_are_thin_gateway_calls(
             },
         )
 
-    user_data = user.data.model_dump()
-    summary_data = summary.data.model_dump()
-    items_data = items.data.model_dump()
-    search_data = [item.model_dump() for item in search.data]
-    product_data = product.data.model_dump()
+    user_data = user.structured_content
+    summary_data = summary.structured_content
+    items_data = items.structured_content
+    search_data = search.structured_content["result"]
+    product_data = product.structured_content
     added_data = added.structured_content
     deleted_data = deleted.structured_content
 
     assert user_data["country"] == "FR"
     assert summary_data["steps"] == 1234
-    assert summary_data["requested_day"] == "2026-10-27"
+    assert "user" not in summary_data
     assert items_data["products"][0]["id"] == "entry-id"
-    assert search_data[0]["received"] == [
-        "banana",
-        "not_specified",
-        "FR",
-        "fr-FR",
-    ]
-    assert product_data["requested_id"] == "product-id"
+    assert search_data[0]["name"] == "banana|not_specified|FR|fr-FR"
+    assert product_data["name"] == "product-id"
+    assert user_data.keys().isdisjoint({"first_name", "email", "date_of_birth"})
+    for result in (user, summary, items, search, product):
+        # The text block duplicates the structured content: check both.
+        assert "private" not in str(result.content).lower()
+        assert "private" not in str(result.structured_content).lower()
     assert added_data["verified"] is True
     assert added_data["bucket"] == "products"
     assert deleted_data == added_data
