@@ -90,14 +90,14 @@ changement qui la contredit.
 - Repas limité aux quatre créneaux ; jour et heure facultatifs.
 - Ajouts, Quick Add et suppression validés manuellement sur le compte de test.
 
-## Plan restant
-
-### Phase 7 — Validation réelle
+### Phase 7 — Validation réelle : terminée
 
 - `pytest -m live`, ignoré par défaut, sur un compte dédié.
 - Les tests d’écriture échouent avant tout ajout si `YAZIO_TEST_ACCOUNT` n’est
   pas égal à `YAZIO_USERNAME`.
-- Couvrir les ajouts (poids, volume, portion), le Quick Add et la suppression.
+- Couvre les ajouts (poids, volume, portion), le Quick Add et la suppression.
+
+## Plan restant
 
 ### Phase 8 — Publication
 

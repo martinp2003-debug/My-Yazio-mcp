@@ -120,5 +120,4 @@ Observed, not guaranteed. See also the
   equals the amount.
 - The app may need a restart to show a new entry.
 
-Every tool was run successfully on a test account on December 13, 2026. Logging
-by named serving was not part of that run.
+Last checked on a test account with `pytest -m live`: December 13, 2026.
