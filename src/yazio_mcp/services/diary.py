@@ -89,6 +89,5 @@ class DiaryService:
         entry_id: str,
     ) -> bool:
         return any(
-            getattr(item, "id", None) == entry_id
-            for item in getattr(items, bucket)
+            getattr(item, "id", None) == entry_id for item in getattr(items, bucket)
         )

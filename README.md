@@ -151,11 +151,23 @@ Expected response:
 
 ## Quality checks
 
+Install the Git hooks once per clone. They run Ruff (lint and format), mypy,
+and a `uv.lock` check before each commit:
+
 ```bash
-uv run pytest
-uv run ruff check .
-uv run mypy src tests
+uv run pre-commit install
 ```
+
+Run the same checks on the whole project, then the tests:
+
+```bash
+uv run pre-commit run --all-files
+uv run pytest
+```
+
+GitHub Actions runs these checks, and the tests on Python 3.10 to 3.14, on
+every pull request and every push to `main`. CI uses no secrets and never
+contacts YAZIO.
 
 Community reference:
 [yazio-api-specification](https://github.com/yazio-community/yazio-api-specification).

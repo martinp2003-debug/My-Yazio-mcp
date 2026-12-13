@@ -81,9 +81,7 @@ async def test_read_tools_are_thin_gateway_calls(
         summary = await client.call_tool(
             "get_user_daily_summary", {"day": "2026-10-27"}
         )
-        items = await client.call_tool(
-            "get_user_consumed_items", {"day": "2026-10-27"}
-        )
+        items = await client.call_tool("get_user_consumed_items", {"day": "2026-10-27"})
         search = await client.call_tool(
             "search_products",
             {
@@ -93,9 +91,7 @@ async def test_read_tools_are_thin_gateway_calls(
                 "locales": "fr-FR",
             },
         )
-        product = await client.call_tool(
-            "get_product", {"product_id": "product-id"}
-        )
+        product = await client.call_tool("get_product", {"product_id": "product-id"})
         added = await client.call_tool(
             "add_consumed_product",
             {

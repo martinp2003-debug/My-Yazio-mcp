@@ -40,6 +40,7 @@ def test_consumed_product_write_normalizes_and_validates_local_time() -> None:
             consumed_at="2026-10-31T99:30:00",
         )
 
+
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
 
@@ -121,17 +122,13 @@ def test_consumed_item_output_schema_does_not_claim_rfc3339_timezone() -> None:
     schema = ConsumedItems.model_json_schema(mode="serialization")
 
     product_date_schema = schema["$defs"]["ConsumedProduct"]["properties"]["date"]
-    recipe_date_schema = schema["$defs"]["ConsumedRecipePortion"]["properties"][
-        "date"
-    ]
+    recipe_date_schema = schema["$defs"]["ConsumedRecipePortion"]["properties"]["date"]
 
     assert serialized["products"][0]["date"] == "2026-08-02T16:02:48"
     assert serialized["recipe_portions"][0]["date"] == "2026-08-02T19:30:00"
     for date_schema in (product_date_schema, recipe_date_schema):
         string_schema = next(
-            option
-            for option in date_schema["anyOf"]
-            if option.get("type") == "string"
+            option for option in date_schema["anyOf"] if option.get("type") == "string"
         )
         assert "format" not in string_schema
         assert "timezone offset may be absent" in string_schema["description"]

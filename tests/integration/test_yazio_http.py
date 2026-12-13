@@ -346,9 +346,9 @@ async def test_all_read_methods_use_observed_v22_routes_and_bearer_auth(
     user_route = mocked_yazio.get(f"{API_BASE_URL}/user").mock(
         return_value=httpx.Response(200, json=load_fixture("user_profile.json"))
     )
-    summary_route = mocked_yazio.get(
-        f"{API_BASE_URL}/user/widgets/daily-summary"
-    ).mock(return_value=httpx.Response(200, json=load_fixture("daily_summary.json")))
+    summary_route = mocked_yazio.get(f"{API_BASE_URL}/user/widgets/daily-summary").mock(
+        return_value=httpx.Response(200, json=load_fixture("daily_summary.json"))
+    )
     items_route = mocked_yazio.get(f"{API_BASE_URL}/user/consumed-items").mock(
         return_value=httpx.Response(200, json=load_fixture("consumed_items.json"))
     )
@@ -359,9 +359,9 @@ async def test_all_read_methods_use_observed_v22_routes_and_bearer_auth(
         )
     )
     product_id = "00000000-0000-0000-0000-000000000006"
-    product_route = mocked_yazio.get(
-        f"{API_BASE_URL}/products/{product_id}"
-    ).mock(return_value=httpx.Response(200, json=load_fixture("product.json")))
+    product_route = mocked_yazio.get(f"{API_BASE_URL}/products/{product_id}").mock(
+        return_value=httpx.Response(200, json=load_fixture("product.json"))
+    )
 
     async with YazioHttpClient(make_settings()) as client:
         user = await client.get_user()
@@ -380,9 +380,7 @@ async def test_all_read_methods_use_observed_v22_routes_and_bearer_auth(
     assert len(items.products) == 1
     assert results[0].product_id == product_id
     assert product.name == "Sanitized product"
-    assert dict(summary_route.calls[0].request.url.params) == {
-        "date": "2026-10-27"
-    }
+    assert dict(summary_route.calls[0].request.url.params) == {"date": "2026-10-27"}
     assert dict(items_route.calls[0].request.url.params) == {"date": "2026-10-27"}
     assert dict(search_route.calls[0].request.url.params) == {
         "query": "sanitized query",
@@ -423,9 +421,7 @@ async def test_invalid_read_response_is_translated(
     response: httpx.Response,
 ) -> None:
     mocked_yazio.post(TOKEN_URL).mock(return_value=token_response("access-one"))
-    mocked_yazio.get(f"{API_BASE_URL}/products/product-id").mock(
-        return_value=response
-    )
+    mocked_yazio.get(f"{API_BASE_URL}/products/product-id").mock(return_value=response)
 
     async with YazioHttpClient(make_settings()) as client:
         with pytest.raises(YazioInvalidResponseError):
@@ -456,9 +452,9 @@ async def test_diary_mutations_use_observed_payloads_and_bearer_auth(
     post_route = mocked_yazio.post(f"{API_BASE_URL}/user/consumed-items").mock(
         return_value=httpx.Response(204)
     )
-    delete_route = mocked_yazio.delete(
-        f"{API_BASE_URL}/user/consumed-items"
-    ).mock(return_value=httpx.Response(204))
+    delete_route = mocked_yazio.delete(f"{API_BASE_URL}/user/consumed-items").mock(
+        return_value=httpx.Response(204)
+    )
     item = ConsumedProductWrite(
         id="00000000-0000-0000-0000-000000000010",
         product_id="product-id",
@@ -502,9 +498,7 @@ async def test_mutation_401_refreshes_and_retries_once(
             token_response("access-two", refresh_token="refresh-two"),
         ]
     )
-    delete_route = mocked_yazio.delete(
-        f"{API_BASE_URL}/user/consumed-items"
-    ).mock(
+    delete_route = mocked_yazio.delete(f"{API_BASE_URL}/user/consumed-items").mock(
         side_effect=[
             httpx.Response(401, json={"error": "invalid_token"}),
             httpx.Response(204),
@@ -524,9 +518,9 @@ async def test_mutation_transport_failure_is_not_retried(
     mocked_yazio: respx.MockRouter,
 ) -> None:
     mocked_yazio.post(TOKEN_URL).mock(return_value=token_response("access-one"))
-    delete_route = mocked_yazio.delete(
-        f"{API_BASE_URL}/user/consumed-items"
-    ).mock(side_effect=httpx.ReadTimeout("ambiguous write outcome"))
+    delete_route = mocked_yazio.delete(f"{API_BASE_URL}/user/consumed-items").mock(
+        side_effect=httpx.ReadTimeout("ambiguous write outcome")
+    )
 
     async with YazioHttpClient(make_settings()) as client:
         with pytest.raises(YazioTransportError):

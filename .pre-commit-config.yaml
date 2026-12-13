@@ -1,0 +1,29 @@
+# Tools run from the project environment, so uv.lock is the only place that
+# sets their versions. `--locked` stops `uv run` from silently updating it.
+repos:
+  - repo: local
+    hooks:
+      - id: uv-lock
+        name: uv lock --check
+        entry: uv lock --check
+        language: system
+        files: ^(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --locked ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --locked ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: mypy
+        name: mypy
+        entry: uv run --locked mypy src tests
+        language: system
+        files: ^((src|tests)/.*\.pyi?|pyproject\.toml|uv\.lock)$
+        pass_filenames: false
