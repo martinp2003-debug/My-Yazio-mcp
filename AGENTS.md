@@ -106,7 +106,8 @@ changement qui la contredit.
   accord explicite : un numéro de version ne peut pas être réutilisé.
 - Avant chaque publication : `uv run pytest -m live` sur le compte de test.
 
-L’agent qui utilisera ce serveur est un projet séparé.
+Aucun agent dédié n’est prévu : le serveur s’utilise depuis un client MCP
+existant, comme Claude. L’ancien projet d’agent est archivé.
 
 ## MVP fonctionnel visé
 

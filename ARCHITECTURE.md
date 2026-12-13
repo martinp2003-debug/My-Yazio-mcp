@@ -92,6 +92,9 @@ If YAZIO changes its API, the fix should stay in the adapter and the models.
 
 ## Rules
 
+- **Usage rules ship with the server.** Rules spanning several tools are in
+  `INSTRUCTIONS` (`server.py`); a rule about one tool stays in its docstring.
+  They guide the model but enforce nothing.
 - **stdout is reserved for MCP.** Logs go to stderr.
 - **HTTP mode is for local development.** It has no authentication, so never
   expose it.

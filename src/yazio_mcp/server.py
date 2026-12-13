@@ -32,6 +32,21 @@ MCP_PORT = 8000
 MCP_PATH = "/mcp"
 WRITE_TAG = "write"
 
+# Rules that span several tools. Anything about one tool belongs in its docstring.
+INSTRUCTIONS = """\
+Read and log meals in the user's YAZIO food diary.
+
+- Log only what the user says they actually ate or drank.
+- Search for the product before logging it. Never invent a product id or
+  nutrition values; estimate only if the user agrees.
+- If the food, quantity or meal is missing or ambiguous, ask one short question
+  before logging.
+- Use today unless the user gives another day.
+- Say an entry was logged or deleted only after the tool confirms it.
+- If a write fails or times out, it may still have been saved: read the diary for
+  that day before trying again.
+"""
+
 LocalDay = Annotated[
     date | None, Field(description="Local day, YYYY-MM-DD. Defaults to today.")
 ]
@@ -98,7 +113,7 @@ async def _lifespan(_server: FastMCP[Any]) -> AsyncGenerator[dict[str, object], 
             _gateway = None
 
 
-mcp = FastMCP("YAZIO MCP", lifespan=_lifespan)
+mcp = FastMCP("YAZIO MCP", instructions=INSTRUCTIONS, lifespan=_lifespan)
 
 
 @mcp.tool(annotations={"readOnlyHint": True})

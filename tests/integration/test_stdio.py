@@ -2,11 +2,14 @@
 
 import sys
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
 from fastmcp.exceptions import ToolError
+
+from yazio_mcp.server import INSTRUCTIONS
 
 WRITE_TOOLS = {
     "add_consumed_product",
@@ -16,7 +19,9 @@ WRITE_TOOLS = {
 
 
 def stdio_client(
-    cwd: Path, env: dict[str, str] | None = None
+    cwd: Path,
+    env: dict[str, str] | None = None,
+    mode: Literal["legacy", "auto"] = "auto",
 ) -> Client[StdioTransport]:
     # An empty cwd keeps the developer's .env, hence any real account, out of reach.
     return Client(
@@ -25,7 +30,8 @@ def stdio_client(
             args=["-m", "yazio_mcp.server"],
             env=env or {},
             cwd=str(cwd),
-        )
+        ),
+        mode=mode,
     )
 
 
@@ -36,6 +42,17 @@ async def test_stdio_is_the_default_transport(tmp_path: Path) -> None:
 
     assert health.data == {"status": "ok", "service": "yazio-mcp"}
     assert WRITE_TOOLS <= tools
+
+
+@pytest.mark.parametrize("mode", ["legacy", "auto"])
+async def test_client_receives_the_usage_rules(
+    tmp_path: Path, mode: Literal["legacy", "auto"]
+) -> None:
+    # Clients connect with either the old or the new MCP handshake.
+    async with stdio_client(tmp_path, mode=mode) as client:
+        instructions = client.session.instructions
+
+    assert instructions == INSTRUCTIONS
 
 
 async def test_read_only_hides_and_refuses_write_tools(tmp_path: Path) -> None:
