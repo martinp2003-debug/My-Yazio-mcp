@@ -95,8 +95,8 @@ changement qui la contredit.
 ### Phase 7 — Validation réelle
 
 - `pytest -m live`, ignoré par défaut, sur un compte dédié.
-- Les tests d’écriture refusent de démarrer si le compte n’est pas
-  explicitement déclaré comme compte de test.
+- Les tests d’écriture échouent avant tout ajout si `YAZIO_TEST_ACCOUNT` n’est
+  pas égal à `YAZIO_USERNAME`.
 - Couvrir les ajouts (poids, volume, portion), le Quick Add et la suppression.
 
 ### Phase 8 — Publication
