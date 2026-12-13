@@ -183,9 +183,15 @@ async def test_servings_are_converted_to_base_units(
     assert gateway.added_item.serving_quantity == expected_quantity
 
 
-async def test_amount_outside_grams_does_not_invent_a_serving_name() -> None:
+@pytest.mark.parametrize(
+    ("base_unit", "serving", "serving_quantity"),
+    [("ml", "milliliter", 250), ("oz", None, None), (None, None, None)],
+)
+async def test_raw_amount_uses_only_observed_serving_names(
+    base_unit: str | None, serving: str | None, serving_quantity: float | None
+) -> None:
     gateway = FakeYazioGateway()
-    gateway.product = Product(base_unit="ml")
+    gateway.product = Product(base_unit=base_unit)
 
     await make_service(gateway).add_consumed_product(
         product_id="product-id", daytime="snack", amount=250
@@ -193,8 +199,8 @@ async def test_amount_outside_grams_does_not_invent_a_serving_name() -> None:
 
     assert gateway.added_item is not None
     assert gateway.added_item.amount == 250
-    assert gateway.added_item.serving is None
-    assert gateway.added_item.serving_quantity is None
+    assert gateway.added_item.serving == serving
+    assert gateway.added_item.serving_quantity == serving_quantity
 
 
 @pytest.mark.parametrize(

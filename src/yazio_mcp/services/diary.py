@@ -22,6 +22,10 @@ from yazio_mcp.models import (
 )
 from yazio_mcp.ports import YazioGateway
 
+# Serving names YAZIO uses for a raw amount: "gram" was seen in an app capture,
+# "milliliter" in search results.
+_UNIT_SERVINGS = {"g": "gram", "ml": "milliliter"}
+
 
 class _Quantity(NamedTuple):
     """Total in base units, plus how the YAZIO app should display it."""
@@ -153,11 +157,8 @@ class DiaryService:
         if amount is not None:
             if serving_quantity is not None:
                 raise YazioInvalidQuantityError("serving_quantity requires a serving")
-            # The app was observed sending this pair for a weight in grams.
-            # No equivalent has been observed for other base units.
-            if product.base_unit == "g":
-                return _Quantity(amount, "gram", amount)
-            return _Quantity(amount, None, None)
+            unit_serving = _UNIT_SERVINGS.get(product.base_unit or "")
+            return _Quantity(amount, unit_serving, amount if unit_serving else None)
 
         assert serving is not None
         servings = {

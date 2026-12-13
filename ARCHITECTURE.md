@@ -116,8 +116,9 @@ Observed, not guaranteed. See also the
 - Nutrients are per **one** gram or millilitre, not per 100.
 - `daytime` is `breakfast`, `lunch`, `dinner` or `snack`.
 - Entry dates are local timestamps without a time zone.
-- For grams, send `serving: "gram"` and `serving_quantity` equal to the amount.
+- For a raw amount, `serving` is `gram` or `milliliter` and `serving_quantity`
+  equals the amount.
 - The app may need a restart to show a new entry.
 
-Not validated on a real account yet: deletion, manual entries, and products
-measured in millilitres.
+Every tool was run successfully on a test account on December 13, 2026. Logging
+by named serving was not part of that run.
