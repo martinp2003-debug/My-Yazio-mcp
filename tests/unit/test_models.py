@@ -1,5 +1,5 @@
 import json
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -89,7 +89,7 @@ def test_product_fixture_parses_timestamp_and_unknown_fields() -> None:
 
     assert product.nutrients["energy.energy"] == 1.25
     assert product.servings[0].model_extra == {"observed_extension": "accepted"}
-    assert product.updated_at == datetime(2026, 10, 1, 12, 30, tzinfo=timezone.utc)
+    assert product.updated_at == datetime(2026, 10, 1, 12, 30, tzinfo=UTC)
     assert product.model_extra == {"observed_extension": "accepted"}
 
 
