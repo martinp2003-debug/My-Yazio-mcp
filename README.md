@@ -18,11 +18,7 @@ with an email and a password. Add this to your MCP client's configuration
   "mcpServers": {
     "yazio": {
       "command": "uvx",
-      "args": [
-        "--from",
-        "git+https://github.com/martinp2003-debug/My-Yazio-mcp",
-        "yazio-mcp"
-      ],
+      "args": ["yazio-mcp"],
       "env": {
         "YAZIO_USERNAME": "you@example.com",
         "YAZIO_PASSWORD": "your-password"
@@ -58,7 +54,7 @@ model.
 | `YAZIO_READ_ONLY` | `false` | Hide the tools that write |
 | `YAZIO_USER_AGENT` | a known app version | Change it if YAZIO answers `version_blocked` |
 
-[.env.example](.env.example) lists the remaining settings.
+[.env.example](https://github.com/martinp2003-debug/My-Yazio-mcp/blob/main/.env.example) lists the remaining settings.
 
 After an entry is added, the YAZIO app may need a restart to show it.
 
@@ -93,9 +89,9 @@ and point MCP Inspector at `http://127.0.0.1:8000/mcp`:
 uv run yazio-mcp --transport http
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and what is known about
-the API, and [AGENTS.md](AGENTS.md) for the plan and contribution rules.
+See [ARCHITECTURE.md](https://github.com/martinp2003-debug/My-Yazio-mcp/blob/main/ARCHITECTURE.md) for the design and what is known about
+the API, and [AGENTS.md](https://github.com/martinp2003-debug/My-Yazio-mcp/blob/main/AGENTS.md) for the plan and contribution rules.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/martinp2003-debug/My-Yazio-mcp/blob/main/LICENSE)
