@@ -38,16 +38,18 @@ The password is stored in plain text in that file: do not share or commit it.
 
 | Tool | Effect |
 |---|---|
-| `get_user` | Goal, units, diet and locale |
+| `get_user` | Goal, units, diet and language |
 | `get_user_daily_summary` | Nutrition totals and goals for a day |
 | `get_user_consumed_items` | Diary entries for a day |
-| `search_products` | Search the YAZIO food database |
+| `search_products` | Search the food database of your country |
 | `get_product` | Nutrients (per gram or millilitre) and servings |
-| `add_consumed_product` | **Writes:** log a product |
+| `add_consumed_product` | **Writes:** log a product, by weight or by serving |
+| `add_manual_food_entry` | **Writes:** log calories and macros directly, e.g. a restaurant meal |
 | `delete_consumed_item` | **Writes:** delete a diary entry |
 | `health_check` | Check the server without contacting YAZIO |
 
-Your name, email, date of birth and weight are never sent to the model.
+Your name, email, date of birth, sex, country and weight are never sent to the
+model.
 
 ## Options
 

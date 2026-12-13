@@ -82,16 +82,14 @@ changement qui la contredit.
 - `YAZIO_READ_ONLY`, User-Agent par défaut, sorties en liste blanche.
 - Licence MIT, pre-commit et CI.
 
+### Phase 6 — Outils d’écriture : terminée, non validée en réel
+
+- `add_manual_food_entry` (Quick Add) : une macro absente est omise.
+- `search_products(query)` : sexe et pays lus dans le profil et mis en cache.
+- Quantité en unité de base, ou portion convertie par le serveur.
+- Repas limité aux quatre créneaux ; jour et heure facultatifs.
+
 ## Plan restant
-
-### Phase 6 — Outils d’écriture
-
-- `add_manual_food_entry` (« Quick Add » : nom, repas, kcal, macros
-  facultatives ; une macro absente est omise, jamais remplacée par 0).
-- `search_products(query)` : `sex` et pays lus dans le profil et mis en cache.
-- Quantité en unité de base, ou portion et nombre ; conversion par le serveur,
-  refus d’une portion inconnue.
-- Repas limité aux quatre créneaux ; date et heure facultatives.
 
 ### Phase 7 — Validation réelle
 

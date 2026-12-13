@@ -10,7 +10,7 @@ flowchart LR
         direction LR
         tools["<b>Tools</b><br/>server.py"]
         views["<b>Views</b><br/>what Claude may see"]
-        services["<b>Services</b><br/>diary rules"]
+        services["<b>Services</b><br/>diary and search rules"]
         adapter["<b>Adapter</b><br/>speaks YAZIO's HTTP"]
         models["<b>Models</b><br/>shape of YAZIO data"]
     end
@@ -58,6 +58,11 @@ sequenceDiagram
     participant Y as YAZIO
     C->>T: add_consumed_product
     T->>S: add this product
+    S->>A: get_product(id)
+    A->>Y: GET /products/{id}
+    Y-->>A: product
+    A-->>S: servings and base unit
+    Note over S: 2 slices = 60 g
     S->>A: add_consumed_product(item)
     A->>Y: POST /user/consumed-items
     Y-->>A: 204
@@ -95,6 +100,11 @@ If YAZIO changes its API, the fix should stay in the adapter and the models.
 - **Writes are read back**, because YAZIO can acknowledge a request that changed
   nothing.
 - **A write that times out is not retried**: it could log the meal twice.
+- **The server converts servings** and rejects unknown ones, so the model never
+  computes an amount.
+- **A missing macro is omitted**, never sent as 0.
+- **Search needs a sex and a country.** They are read once from the profile, sent
+  to YAZIO and never shown to the model.
 - **Errors never contain** credentials or response bodies.
 
 ## Known API behaviour
@@ -109,4 +119,5 @@ Observed, not guaranteed. See also the
 - For grams, send `serving: "gram"` and `serving_quantity` equal to the amount.
 - The app may need a restart to show a new entry.
 
-Deletion has not been validated on a real account yet.
+Not validated on a real account yet: deletion, manual entries, and products
+measured in millilitres.

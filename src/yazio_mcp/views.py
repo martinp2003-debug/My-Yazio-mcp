@@ -38,9 +38,6 @@ class DietView(View):
 class UserProfileView(View):
     """Profile data useful for logging, without identity or body data."""
 
-    sex: str | None = None
-    country: str | None = None
-    food_database_country: str | None = None
     language: str | None = None
     goal: str | None = None
     unit_energy: str | None = None

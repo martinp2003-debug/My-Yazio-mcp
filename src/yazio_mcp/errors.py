@@ -25,6 +25,23 @@ class YazioConfigurationError(YazioError):
         self.args = (f"{self.default_message}: {', '.join(variables)}",)
 
 
+class YazioInvalidQuantityError(YazioError):
+    """The requested quantity cannot be converted to the product's base unit."""
+
+    code = "invalid_quantity"
+
+    def __init__(self, message: str) -> None:
+        super().__init__()
+        self.args = (message,)
+
+
+class YazioIncompleteProfileError(YazioError):
+    """The profile lacks the country required by product search."""
+
+    code = "incomplete_profile"
+    default_message = "The YAZIO profile has no country, which search requires"
+
+
 class YazioAuthenticationError(YazioError):
     """Credentials or a refresh token were rejected."""
 
