@@ -29,6 +29,7 @@ from yazio_mcp.models import (
     OAuthToken,
     Product,
     ProductSearchResult,
+    SimpleProductWrite,
     UserProfile,
 )
 
@@ -165,16 +166,12 @@ class YazioHttpClient:
         return await self._get_model(f"products/{encoded_id}", Product)
 
     async def add_consumed_product(self, item: ConsumedProductWrite) -> None:
-        """Write one product using the observed three-bucket envelope."""
-        await self._mutate(
-            "POST",
-            CONSUMED_ITEMS_PATH,
-            payload={
-                "products": [item.to_yazio_payload()],
-                "simple_products": [],
-                "recipe_portions": [],
-            },
-        )
+        """Write one product to the diary."""
+        await self._add_consumed_item("products", item.to_yazio_payload())
+
+    async def add_simple_product(self, item: SimpleProductWrite) -> None:
+        """Write one quick entry to the diary."""
+        await self._add_consumed_item("simple_products", item.to_yazio_payload())
 
     async def delete_consumed_item(
         self,
@@ -187,6 +184,20 @@ class YazioHttpClient:
             CONSUMED_ITEMS_PATH,
             payload={bucket: entry_id},
         )
+
+    async def _add_consumed_item(
+        self,
+        bucket: ConsumedItemBucket,
+        entry: Mapping[str, object],
+    ) -> None:
+        """Write one entry using the observed three-bucket envelope."""
+        payload: dict[str, object] = {
+            "products": [],
+            "simple_products": [],
+            "recipe_portions": [],
+        }
+        payload[bucket] = [entry]
+        await self._mutate("POST", CONSUMED_ITEMS_PATH, payload=payload)
 
     async def _get_model(
         self,

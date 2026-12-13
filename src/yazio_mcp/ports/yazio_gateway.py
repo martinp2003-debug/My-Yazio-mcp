@@ -10,6 +10,7 @@ from yazio_mcp.models import (
     DailySummary,
     Product,
     ProductSearchResult,
+    SimpleProductWrite,
     UserProfile,
 )
 
@@ -46,6 +47,10 @@ class YazioGateway(Protocol):
 
     async def add_consumed_product(self, item: ConsumedProductWrite) -> None:
         """Add one observed product payload to the diary."""
+        ...
+
+    async def add_simple_product(self, item: SimpleProductWrite) -> None:
+        """Add one quick entry, without a product, to the diary."""
         ...
 
     async def delete_consumed_item(

@@ -82,23 +82,22 @@ changement qui la contredit.
 - `YAZIO_READ_ONLY`, User-Agent par défaut, sorties en liste blanche.
 - Licence MIT, pre-commit et CI.
 
+### Phase 6 — Outils d’écriture : terminée
+
+- `add_manual_food_entry` (Quick Add) : une macro absente est omise.
+- `search_products(query)` : sexe et pays lus dans le profil et mis en cache.
+- Quantité en unité de base, ou portion convertie par le serveur.
+- Repas limité aux quatre créneaux ; jour et heure facultatifs.
+- Ajouts, Quick Add et suppression validés manuellement sur le compte de test.
+
 ## Plan restant
-
-### Phase 6 — Outils d’écriture
-
-- `add_manual_food_entry` (« Quick Add » : nom, repas, kcal, macros
-  facultatives ; une macro absente est omise, jamais remplacée par 0).
-- `search_products(query)` : `sex` et pays lus dans le profil et mis en cache.
-- Quantité en unité de base, ou portion et nombre ; conversion par le serveur,
-  refus d’une portion inconnue.
-- Repas limité aux quatre créneaux ; date et heure facultatives.
 
 ### Phase 7 — Validation réelle
 
 - `pytest -m live`, ignoré par défaut, sur un compte dédié.
 - Les tests d’écriture refusent de démarrer si le compte n’est pas
   explicitement déclaré comme compte de test.
-- Valider le Quick Add et la suppression.
+- Couvrir les ajouts (poids, volume, portion), le Quick Add et la suppression.
 
 ### Phase 8 — Publication
 

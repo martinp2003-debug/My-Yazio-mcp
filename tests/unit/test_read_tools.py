@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 from fastmcp import Client
+from fastmcp.exceptions import ToolError
 
 import yazio_mcp.server as server
 from yazio_mcp.models import (
@@ -12,6 +13,8 @@ from yazio_mcp.models import (
     DailySummary,
     Product,
     ProductSearchResult,
+    SimpleProduct,
+    SimpleProductWrite,
     UserProfile,
 )
 
@@ -24,6 +27,8 @@ class FakeYazioGateway:
         return UserProfile.model_validate(
             {
                 "country": "FR",
+                "language": "fr",
+                "sex": "female",
                 "first_name": "Private",
                 "email": "private@example.invalid",
                 "date_of_birth": "2000-01-01",
@@ -74,6 +79,9 @@ class FakeYazioGateway:
     async def add_consumed_product(self, item: ConsumedProductWrite) -> None:
         self.items.products.append(ConsumedProduct(id=item.id))
 
+    async def add_simple_product(self, item: SimpleProductWrite) -> None:
+        self.items.simple_products.append(SimpleProduct(id=item.id, name=item.name))
+
     async def delete_consumed_item(
         self,
         bucket: ConsumedItemBucket,
@@ -88,6 +96,7 @@ async def test_read_tools_are_thin_gateway_calls(
 ) -> None:
     gateway = FakeYazioGateway()
     monkeypatch.setattr(server, "_gateway", gateway)
+    monkeypatch.setattr(server, "_product_service", None)
 
     async with Client(server.mcp) as client:
         user = await client.call_tool("get_user")
@@ -97,12 +106,7 @@ async def test_read_tools_are_thin_gateway_calls(
         items = await client.call_tool("get_user_consumed_items", {"day": "2026-10-27"})
         search = await client.call_tool(
             "search_products",
-            {
-                "query": "banana",
-                "sex": "not_specified",
-                "countries": "FR",
-                "locales": "fr-FR",
-            },
+            {"query": "banana"},
         )
         product = await client.call_tool("get_product", {"product_id": "product-id"})
         added = await client.call_tool(
@@ -111,11 +115,19 @@ async def test_read_tools_are_thin_gateway_calls(
                 "product_id": "product-id",
                 "amount": 125,
                 "daytime": "lunch",
-                "consumed_at": "2026-10-27T12:30:00",
-                "serving": "gram",
-                "serving_quantity": 1,
+                "day": "2026-10-27",
+                "time": "12:30",
             },
         )
+        manual = await client.call_tool(
+            "add_manual_food_entry",
+            {"name": "Restaurant", "daytime": "dinner", "energy_kcal": 850},
+        )
+        with pytest.raises(ToolError, match="breakfast"):
+            await client.call_tool(
+                "add_manual_food_entry",
+                {"name": "Brunch", "daytime": "brunch", "energy_kcal": 1},
+            )
         deleted = await client.call_tool(
             "delete_consumed_item",
             {
@@ -133,17 +145,21 @@ async def test_read_tools_are_thin_gateway_calls(
     added_data = added.structured_content
     deleted_data = deleted.structured_content
 
-    assert user_data["country"] == "FR"
+    assert user_data["language"] == "fr"
     assert summary_data["steps"] == 1234
     assert "user" not in summary_data
     assert items_data["products"][0]["id"] == "entry-id"
-    assert search_data[0]["name"] == "banana|not_specified|FR|fr-FR"
+    assert search_data[0]["name"] == "banana|female|FR|fr-FR"
     assert product_data["name"] == "product-id"
-    assert user_data.keys().isdisjoint({"first_name", "email", "date_of_birth"})
+    assert user_data.keys().isdisjoint(
+        {"first_name", "email", "date_of_birth", "sex", "country"}
+    )
     for result in (user, summary, items, search, product):
         # The text block duplicates the structured content: check both.
         assert "private" not in str(result.content).lower()
         assert "private" not in str(result.structured_content).lower()
     assert added_data["verified"] is True
     assert added_data["bucket"] == "products"
+    assert added_data["day"] == "2026-10-27"
+    assert manual.structured_content["bucket"] == "simple_products"
     assert deleted_data == added_data

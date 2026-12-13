@@ -21,6 +21,7 @@ YazioLocalDateTime = Annotated[
 ]
 
 ConsumedItemBucket = Literal["products", "simple_products", "recipe_portions"]
+Daytime = Literal["breakfast", "lunch", "dinner", "snack"]
 LocalTimestamp = Annotated[
     str,
     Field(
@@ -30,18 +31,14 @@ LocalTimestamp = Annotated[
 ]
 
 
-class ConsumedProductWrite(BaseModel):
-    """Exact product payload written inside the consumed-items envelope."""
+class DiaryEntryWrite(BaseModel):
+    """Fields shared by every entry written to the diary."""
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     id: str = Field(min_length=1)
-    product_id: str = Field(min_length=1)
-    amount: float = Field(gt=0)
-    daytime: str = Field(min_length=1)
+    daytime: Daytime
     consumed_at: LocalTimestamp
-    serving: str | None = None
-    serving_quantity: float | None = Field(default=None, gt=0)
 
     @field_validator("consumed_at")
     @classmethod
@@ -56,6 +53,15 @@ class ConsumedProductWrite(BaseModel):
         """Return the local calendar day used for write verification."""
         return date.fromisoformat(self.consumed_at[:10])
 
+
+class ConsumedProductWrite(DiaryEntryWrite):
+    """Exact product payload written inside the consumed-items envelope."""
+
+    product_id: str = Field(min_length=1)
+    amount: float = Field(gt=0)
+    serving: str | None = None
+    serving_quantity: float | None = Field(default=None, gt=0)
+
     def to_yazio_payload(self) -> dict[str, str | float | None]:
         """Serialize only fields observed in YAZIO product diary writes."""
         return {
@@ -69,12 +75,41 @@ class ConsumedProductWrite(BaseModel):
         }
 
 
+class SimpleProductWrite(DiaryEntryWrite):
+    """Quick entry holding the totals eaten, with no product behind it."""
+
+    name: str = Field(min_length=1)
+    energy: float = Field(ge=0)
+    carbohydrate: float | None = Field(default=None, ge=0)
+    fat: float | None = Field(default=None, ge=0)
+    protein: float | None = Field(default=None, ge=0)
+
+    def to_yazio_payload(self) -> dict[str, str | dict[str, float]]:
+        """Serialize known nutrients only: an unknown macro is not zero."""
+        nutrients = {
+            "energy.energy": self.energy,
+            "nutrient.carb": self.carbohydrate,
+            "nutrient.fat": self.fat,
+            "nutrient.protein": self.protein,
+        }
+        return {
+            "id": self.id,
+            "name": self.name,
+            "daytime": self.daytime,
+            "date": self.consumed_at,
+            "nutrients": {
+                key: value for key, value in nutrients.items() if value is not None
+            },
+        }
+
+
 class DiaryMutationResult(BaseModel):
     """Result returned only after a diary mutation has been read back."""
 
     model_config = ConfigDict(extra="forbid")
 
     entry_id: str
+    day: date
     bucket: ConsumedItemBucket
     verified: Literal[True] = True
 

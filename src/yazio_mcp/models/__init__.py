@@ -8,8 +8,10 @@ from yazio_mcp.models.diary import (
     ConsumedProductWrite,
     ConsumedRecipePortion,
     DailySummary,
+    Daytime,
     DiaryMutationResult,
     SimpleProduct,
+    SimpleProductWrite,
 )
 from yazio_mcp.models.products import Product, ProductSearchResult
 from yazio_mcp.models.user import UserProfile
@@ -21,10 +23,12 @@ __all__ = [
     "ConsumedProductWrite",
     "ConsumedRecipePortion",
     "DailySummary",
+    "Daytime",
     "DiaryMutationResult",
     "OAuthToken",
     "Product",
     "ProductSearchResult",
     "SimpleProduct",
+    "SimpleProductWrite",
     "UserProfile",
 ]

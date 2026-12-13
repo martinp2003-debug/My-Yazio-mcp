@@ -4,6 +4,7 @@ import argparse
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import date
+from datetime import time as clock_time
 from typing import Annotated, Any
 
 from fastmcp import FastMCP
@@ -14,9 +15,9 @@ from starlette.responses import JSONResponse
 from yazio_mcp.adapters import YazioHttpClient
 from yazio_mcp.config import ServerSettings, Settings
 from yazio_mcp.errors import YazioConfigurationError
-from yazio_mcp.models import ConsumedItemBucket, DiaryMutationResult
+from yazio_mcp.models import ConsumedItemBucket, Daytime, DiaryMutationResult
 from yazio_mcp.ports import YazioGateway
-from yazio_mcp.services import DiaryService
+from yazio_mcp.services import DiaryService, ProductService
 from yazio_mcp.views import (
     ConsumedItemsView,
     DailySummaryView,
@@ -31,7 +32,22 @@ MCP_PORT = 8000
 MCP_PATH = "/mcp"
 WRITE_TAG = "write"
 
+LocalDay = Annotated[
+    date | None, Field(description="Local day, YYYY-MM-DD. Defaults to today.")
+]
+LocalTime = Annotated[
+    str | None,
+    Field(
+        pattern=r"^([01]\d|2[0-3]):[0-5]\d$",
+        description="Local time, HH:MM. Defaults to now.",
+    ),
+]
+Grams = Annotated[
+    float | None, Field(ge=0, description="Total grams eaten. Omit if unknown.")
+]
+
 _gateway: YazioGateway | None = None
+_product_service: ProductService | None = None
 
 
 def get_health() -> dict[str, str]:
@@ -57,13 +73,26 @@ def _get_gateway() -> YazioGateway:
     return _gateway
 
 
+def _get_product_service() -> ProductService:
+    """Keep one instance, because it caches what search needs from the profile."""
+    global _product_service
+    if _product_service is None:
+        _product_service = ProductService(_get_gateway())
+    return _product_service
+
+
+def _parse_time(value: str | None) -> clock_time | None:
+    return None if value is None else clock_time.fromisoformat(value)
+
+
 @asynccontextmanager
 async def _lifespan(_server: FastMCP[Any]) -> AsyncGenerator[dict[str, object], None]:
     """Close a lazily created HTTP pool when FastMCP shuts down."""
-    global _gateway
+    global _gateway, _product_service
     try:
         yield {}
     finally:
+        _product_service = None
         if isinstance(_gateway, YazioHttpClient):
             await _gateway.aclose()
             _gateway = None
@@ -80,7 +109,7 @@ async def health_check() -> dict[str, str]:
 
 @mcp.tool(annotations={"readOnlyHint": True})
 async def get_user() -> UserProfileView:
-    """Get the YAZIO goal, units, diet and locale; no identity or body data."""
+    """Get the YAZIO goal, units, diet and language; no identity or body data."""
     return to_view(UserProfileView, await _get_gateway().get_user())
 
 
@@ -100,24 +129,19 @@ async def get_user_consumed_items(day: date) -> ConsumedItemsView:
 
 @mcp.tool(annotations={"readOnlyHint": True})
 async def search_products(
-    query: str,
-    sex: str,
-    countries: str,
-    locales: str | None = None,
+    query: Annotated[str, Field(min_length=1)],
 ) -> list[ProductSearchResultView]:
-    """Search observed YAZIO products; sex and countries are required upstream."""
-    results = await _get_gateway().search_products(
-        query,
-        sex=sex,
-        countries=countries,
-        locales=locales,
-    )
+    """Search YAZIO products by name or barcode, in the user's own country.
+
+    Nutrients are per one base unit (gram or millilitre), not per 100.
+    """
+    results = await _get_product_service().search(query)
     return [to_view(ProductSearchResultView, result) for result in results]
 
 
 @mcp.tool(annotations={"readOnlyHint": True})
 async def get_product(product_id: str) -> ProductView:
-    """Get observed details and per-base-unit nutrients for one YAZIO product."""
+    """Get one product's servings and its nutrients per one base unit."""
     return to_view(ProductView, await _get_gateway().get_product(product_id))
 
 
@@ -132,26 +156,65 @@ async def get_product(product_id: str) -> ProductView:
 )
 async def add_consumed_product(
     product_id: Annotated[str, Field(min_length=1)],
-    amount: Annotated[float, Field(gt=0)],
-    daytime: Annotated[str, Field(min_length=1)],
-    consumed_at: Annotated[
-        str,
-        Field(
-            pattern=r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}$",
-            description="Local time as YYYY-MM-DDTHH:MM:SS; no timezone offset.",
-        ),
-    ],
-    serving: str | None = None,
-    serving_quantity: Annotated[float, Field(gt=0)] | None = None,
+    daytime: Daytime,
+    amount: Annotated[
+        float | None,
+        Field(gt=0, description="Total eaten in the base unit (grams or millilitres)."),
+    ] = None,
+    serving: Annotated[
+        str | None, Field(description="Serving name listed by get_product.")
+    ] = None,
+    serving_quantity: Annotated[
+        float | None, Field(gt=0, description="Number of servings. Defaults to 1.")
+    ] = None,
+    day: LocalDay = None,
+    time: LocalTime = None,
 ) -> DiaryMutationResult:
-    """Add one YAZIO product and return only after read-back verification."""
+    """Log a YAZIO product, giving either `amount` or `serving`, never both."""
     return await DiaryService(_get_gateway()).add_consumed_product(
         product_id=product_id,
-        amount=amount,
         daytime=daytime,
-        consumed_at=consumed_at,
+        amount=amount,
         serving=serving,
         serving_quantity=serving_quantity,
+        day=day,
+        at=_parse_time(time),
+    )
+
+
+@mcp.tool(
+    tags={WRITE_TAG},
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": True,
+    },
+)
+async def add_manual_food_entry(
+    name: Annotated[str, Field(min_length=1)],
+    daytime: Daytime,
+    energy_kcal: Annotated[float, Field(ge=0, description="Total kcal eaten.")],
+    protein_g: Grams = None,
+    carbohydrate_g: Grams = None,
+    fat_g: Grams = None,
+    day: LocalDay = None,
+    time: LocalTime = None,
+) -> DiaryMutationResult:
+    """Log calories and macros directly, for food with no YAZIO product.
+
+    Values are totals for what was eaten. If you estimated them, tell the user
+    before logging.
+    """
+    return await DiaryService(_get_gateway()).add_manual_food_entry(
+        name=name,
+        daytime=daytime,
+        energy=energy_kcal,
+        protein=protein_g,
+        carbohydrate=carbohydrate_g,
+        fat=fat_g,
+        day=day,
+        at=_parse_time(time),
     )
 
 

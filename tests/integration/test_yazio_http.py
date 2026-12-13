@@ -19,7 +19,7 @@ from yazio_mcp.errors import (
     YazioTransportError,
     YazioVersionBlockedError,
 )
-from yazio_mcp.models import ConsumedProductWrite
+from yazio_mcp.models import ConsumedProductWrite, SimpleProductWrite
 
 API_BASE_URL = "https://example.invalid/v22"
 TOKEN_URL = f"{API_BASE_URL}/oauth/token"
@@ -487,6 +487,40 @@ async def test_diary_mutations_use_observed_payloads_and_bearer_auth(
     assert request_json(delete_route.calls[0].request) == {"products": item.id}
     for route in (post_route, delete_route):
         assert route.calls[0].request.headers["Authorization"] == "Bearer access-one"
+
+
+async def test_quick_entry_uses_the_simple_products_bucket(
+    mocked_yazio: respx.MockRouter,
+) -> None:
+    mocked_yazio.post(TOKEN_URL).mock(return_value=token_response("access-one"))
+    route = mocked_yazio.post(f"{API_BASE_URL}/user/consumed-items").mock(
+        return_value=httpx.Response(204)
+    )
+    item = SimpleProductWrite(
+        id="entry-id",
+        name="Restaurant",
+        daytime="dinner",
+        consumed_at="2026-10-31 20:00:00",
+        energy=850,
+        protein=40,
+    )
+
+    async with YazioHttpClient(make_settings()) as client:
+        await client.add_simple_product(item)
+
+    assert request_json(route.calls[0].request) == {
+        "products": [],
+        "simple_products": [
+            {
+                "id": "entry-id",
+                "name": "Restaurant",
+                "daytime": "dinner",
+                "date": "2026-10-31 20:00:00",
+                "nutrients": {"energy.energy": 850, "nutrient.protein": 40},
+            }
+        ],
+        "recipe_portions": [],
+    }
 
 
 async def test_mutation_401_refreshes_and_retries_once(

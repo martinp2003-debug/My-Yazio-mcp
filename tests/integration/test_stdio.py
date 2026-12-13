@@ -8,7 +8,11 @@ from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
 from fastmcp.exceptions import ToolError
 
-WRITE_TOOLS = {"add_consumed_product", "delete_consumed_item"}
+WRITE_TOOLS = {
+    "add_consumed_product",
+    "add_manual_food_entry",
+    "delete_consumed_item",
+}
 
 
 def stdio_client(
