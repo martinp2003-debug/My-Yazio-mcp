@@ -5,7 +5,7 @@
 Construire en Python un serveur MCP non officiel et maintenable pour l’API
 privée YAZIO v22, sans reprendre l’ancien package npm `yazio` limité à la v15.
 
-Le projet utilise Python 3.10+, `uv`, FastMCP 4 (stdio par défaut),
+Le projet utilise Python 3.11+, `uv`, FastMCP 4 (stdio par défaut),
 `httpx.AsyncClient`, Pydantic v2, pytest, respx, Ruff et mypy.
 
 Référence communautaire :
