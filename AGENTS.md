@@ -5,7 +5,7 @@
 Construire en Python un serveur MCP non officiel et maintenable pour l’API
 privée YAZIO v22, sans reprendre l’ancien package npm `yazio` limité à la v15.
 
-Le projet utilise Python 3.10+, `uv`, FastMCP 4 avec Streamable HTTP,
+Le projet utilise Python 3.10+, `uv`, FastMCP 4 (stdio par défaut),
 `httpx.AsyncClient`, Pydantic v2, pytest, respx, Ruff et mypy.
 
 Référence communautaire :
@@ -27,54 +27,17 @@ Référence communautaire :
 - Ne pas réinitialiser Git ou `uv` et préserver les changements existants.
 - Ne pas ajouter d’abstraction sans cas d’usage ou test qui la justifie.
 
-## Architecture cible
+## Architecture
 
-```text
-Client MCP
-    ↓ Streamable HTTP
-FastMCP
-    ↓
-Services métier
-    ↓
-YazioGateway (Protocol)
-    ↓
-YazioHttpClient (httpx.AsyncClient)
-    ↓ HTTPS / JSON
-API privée YAZIO v22
-```
+[ARCHITECTURE.md](ARCHITECTURE.md) est la référence pour la structure, les
+décisions et les comportements observés de l’API. La mettre à jour avec tout
+changement qui la contredit.
 
-Structure cible :
-
-```text
-src/yazio_mcp/
-├── __init__.py
-├── server.py
-├── config.py
-├── errors.py
-├── models/
-│   ├── __init__.py
-│   ├── auth.py
-│   ├── diary.py
-│   ├── products.py
-│   └── user.py
-├── ports/
-│   ├── __init__.py
-│   └── yazio_gateway.py
-├── adapters/
-│   ├── __init__.py
-│   └── yazio_http.py
-└── services/
-    ├── __init__.py
-    └── diary.py
-
-tests/
-├── unit/
-├── integration/
-└── fixtures/
-```
-
-`YazioGateway` doit être un `typing.Protocol` asynchrone. Les modèles de
-réponse Pydantic doivent utiliser `ConfigDict(extra="allow")`.
+- `YazioGateway` reste un `typing.Protocol` asynchrone.
+- Les modèles de réponse utilisent `ConfigDict(extra="allow")`.
+- Un outil MCP ne renvoie jamais un modèle de réponse YAZIO directement : il
+  passe par une vue en liste blanche de `views.py`.
+- Rien d’autre que le protocole MCP ne doit être écrit sur stdout.
 
 ## État d’avancement
 
@@ -109,48 +72,40 @@ réponse Pydantic doivent utiliser `ConfigDict(extra="allow")`.
 - Service de journal testé avec un faux gateway, sans HTTP.
 - Authentification, expiration, refresh et erreurs couverts par `respx`.
 
+### Phase 4 — Lecture seule : terminée
+
+- Cinq outils de lecture, validés manuellement sur un compte réel.
+
+### Phase 5 — Socle de distribution : terminée
+
+- stdio par défaut, HTTP local en option.
+- `YAZIO_READ_ONLY`, User-Agent par défaut, sorties en liste blanche.
+- Licence MIT, pre-commit et CI.
+
 ## Plan restant
 
-### Phase 4 — Lecture seule
+### Phase 6 — Outils d’écriture
 
-Confirmer les routes et payloads avec la spécification communautaire ou des
-captures sanitisées, puis implémenter :
+- `add_manual_food_entry` (« Quick Add » : nom, repas, kcal, macros
+  facultatives ; une macro absente est omise, jamais remplacée par 0).
+- `search_products(query)` : `sex` et pays lus dans le profil et mis en cache.
+- Quantité en unité de base, ou portion et nombre ; conversion par le serveur,
+  refus d’une portion inconnue.
+- Repas limité aux quatre créneaux ; date et heure facultatives.
 
-- `get_user` ;
-- `get_user_daily_summary` ;
-- `get_user_consumed_items` ;
-- `search_products` ;
-- `get_product`.
+### Phase 7 — Validation réelle
 
-Pour chaque opération : modèle, méthode du port, adaptateur, service si utile,
-outil MCP fin et tests des réponses nominales, partielles et erronées.
+- `pytest -m live`, ignoré par défaut, sur un compte dédié.
+- Les tests d’écriture refusent de démarrer si le compte n’est pas
+  explicitement déclaré comme compte de test.
+- Valider le Quick Add et la suppression.
 
-Critère de sortie : cinq outils fonctionnels sur fixtures ; tests réels
-explicitement activés et strictement en lecture seule.
+### Phase 8 — Publication
 
-### Phase 5 — Écriture contrôlée
+- Publication de `yazio-mcp` sur PyPI par Trusted Publishing, après accord
+  explicite de l’utilisateur.
 
-Implémenter après confirmation des payloads :
-
-- `add_consumed_product` ;
-- `add_manual_food_entry` ;
-- `delete_consumed_item`.
-
-Utiliser des types différents pour les produits YAZIO et les entrées manuelles.
-Tester les requêtes avec respx avant toute proposition de validation réelle.
-
-Critère de sortie : trois opérations couvertes localement ; toute écriture
-réelle exige une annonce et une autorisation explicites.
-
-### Phase 6 — Intégration et documentation
-
-- Marquer les tests réels avec `pytest -m live` et les ignorer par défaut.
-- Exiger une activation supplémentaire et distincte pour l’écriture.
-- Documenter MCP Inspector, la configuration et `version_blocked`.
-- Ajouter une CI sans secrets qui exécute pytest, Ruff et mypy.
-- Documenter la mise à jour des observations de l’API privée.
-
-Critère de sortie : installation, lancement, test et diagnostic documentés.
+L’agent qui utilisera ce serveur est un projet séparé.
 
 ## MVP fonctionnel visé
 
@@ -170,20 +125,6 @@ La modification d’une entrée reste hors MVP jusqu’à déterminer si YAZIO
 utilise une route dédiée, une réécriture avec le même identifiant ou une
 suppression suivie d’une création.
 
-## Configuration YAZIO prévue
-
-```dotenv
-YAZIO_USERNAME=
-YAZIO_PASSWORD=
-YAZIO_API_BASE_URL=https://yzapi.yazio.com/v22
-YAZIO_USER_AGENT=
-YAZIO_CONNECT_TIMEOUT_SECONDS=
-YAZIO_READ_TIMEOUT_SECONDS=
-```
-
-Un futur `.env.example` peut documenter ces noms, mais `.env` doit rester
-ignoré. URL, User-Agent, timeouts et identifiants viennent de la configuration.
-
 ## Stratégie de tests
 
 - `tests/unit/` : modèles, services, configuration et faux gateway.
@@ -194,10 +135,8 @@ ignoré. URL, User-Agent, timeouts et identifiants viennent de la configuration.
 Commandes obligatoires avant de terminer une phase :
 
 ```bash
+uv run pre-commit run --all-files
 uv run pytest
-uv run ruff check .
-uv run mypy src tests
-uv lock --check
 ```
 
 ## Points à confirmer par observation

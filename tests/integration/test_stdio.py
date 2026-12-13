@@ -1,0 +1,53 @@
+"""Run the real command as an MCP client would: a child process over stdio."""
+
+import sys
+from pathlib import Path
+
+import pytest
+from fastmcp import Client
+from fastmcp.client.transports import StdioTransport
+from fastmcp.exceptions import ToolError
+
+WRITE_TOOLS = {"add_consumed_product", "delete_consumed_item"}
+
+
+def stdio_client(
+    cwd: Path, env: dict[str, str] | None = None
+) -> Client[StdioTransport]:
+    # An empty cwd keeps the developer's .env, hence any real account, out of reach.
+    return Client(
+        StdioTransport(
+            command=sys.executable,
+            args=["-m", "yazio_mcp.server"],
+            env=env or {},
+            cwd=str(cwd),
+        )
+    )
+
+
+async def test_stdio_is_the_default_transport(tmp_path: Path) -> None:
+    async with stdio_client(tmp_path) as client:
+        health = await client.call_tool("health_check")
+        tools = {tool.name for tool in await client.list_tools()}
+
+    assert health.data == {"status": "ok", "service": "yazio-mcp"}
+    assert WRITE_TOOLS <= tools
+
+
+async def test_read_only_hides_and_refuses_write_tools(tmp_path: Path) -> None:
+    async with stdio_client(tmp_path, {"YAZIO_READ_ONLY": "true"}) as client:
+        tools = {tool.name for tool in await client.list_tools()}
+        with pytest.raises(ToolError, match="Unknown tool"):
+            await client.call_tool(
+                "delete_consumed_item",
+                {"day": "2026-10-27", "bucket": "products", "entry_id": "entry-id"},
+            )
+
+    assert "get_user" in tools
+    assert tools.isdisjoint(WRITE_TOOLS)
+
+
+async def test_missing_credentials_name_the_variables(tmp_path: Path) -> None:
+    async with stdio_client(tmp_path) as client:
+        with pytest.raises(ToolError, match="YAZIO_USERNAME, YAZIO_PASSWORD"):
+            await client.call_tool("get_user")

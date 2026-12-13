@@ -1,7 +1,7 @@
 from fastmcp import Client
 from httpx import ASGITransport, AsyncClient
 
-from yazio_mcp.server import app, mcp
+from yazio_mcp.server import mcp
 
 
 async def test_health_check_tool() -> None:
@@ -12,7 +12,7 @@ async def test_health_check_tool() -> None:
 
 
 async def test_http_health_route() -> None:
-    transport = ASGITransport(app=app)
+    transport = ASGITransport(app=mcp.http_app())
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         response = await client.get("/health")

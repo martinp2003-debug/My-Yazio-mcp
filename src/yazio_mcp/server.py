@@ -1,4 +1,4 @@
-"""FastMCP application and HTTP entry point."""
+"""FastMCP application and command-line entry point."""
 
 import argparse
 from collections.abc import AsyncGenerator
@@ -7,27 +7,29 @@ from datetime import date
 from typing import Annotated, Any
 
 from fastmcp import FastMCP
-from pydantic import Field
+from pydantic import Field, ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from yazio_mcp.adapters import YazioHttpClient
-from yazio_mcp.config import Settings
-from yazio_mcp.models import (
-    ConsumedItemBucket,
-    ConsumedItems,
-    DailySummary,
-    DiaryMutationResult,
-    Product,
-    ProductSearchResult,
-    UserProfile,
-)
+from yazio_mcp.config import ServerSettings, Settings
+from yazio_mcp.errors import YazioConfigurationError
+from yazio_mcp.models import ConsumedItemBucket, DiaryMutationResult
 from yazio_mcp.ports import YazioGateway
 from yazio_mcp.services import DiaryService
+from yazio_mcp.views import (
+    ConsumedItemsView,
+    DailySummaryView,
+    ProductSearchResultView,
+    ProductView,
+    UserProfileView,
+    to_view,
+)
 
 MCP_HOST = "127.0.0.1"
 MCP_PORT = 8000
 MCP_PATH = "/mcp"
+WRITE_TAG = "write"
 
 _gateway: YazioGateway | None = None
 
@@ -37,12 +39,21 @@ def get_health() -> dict[str, str]:
     return {"status": "ok", "service": "yazio-mcp"}
 
 
+def _load_settings() -> Settings:
+    """Load credentials, naming any faulty variable without echoing its value."""
+    try:
+        # Required fields are supplied by pydantic-settings environment sources.
+        return Settings()  # type: ignore[call-arg]
+    except ValidationError as error:
+        variables = [f"YAZIO_{item['loc'][0]}".upper() for item in error.errors()]
+    raise YazioConfigurationError(variables)
+
+
 def _get_gateway() -> YazioGateway:
     """Create the shared adapter only when a YAZIO tool is first called."""
     global _gateway
     if _gateway is None:
-        # Required fields are supplied by pydantic-settings environment sources.
-        _gateway = YazioHttpClient(Settings())  # type: ignore[call-arg]
+        _gateway = YazioHttpClient(_load_settings())
     return _gateway
 
 
@@ -61,59 +72,63 @@ async def _lifespan(_server: FastMCP[Any]) -> AsyncGenerator[dict[str, object], 
 mcp = FastMCP("YAZIO MCP", lifespan=_lifespan)
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 async def health_check() -> dict[str, str]:
     """Check that the MCP server is running; this does not contact YAZIO."""
     return get_health()
 
 
-@mcp.tool
-async def get_user() -> UserProfile:
-    """Get the authenticated YAZIO profile from the observed private v22 API."""
-    return await _get_gateway().get_user()
+@mcp.tool(annotations={"readOnlyHint": True})
+async def get_user() -> UserProfileView:
+    """Get the YAZIO goal, units, diet and locale; no identity or body data."""
+    return to_view(UserProfileView, await _get_gateway().get_user())
 
 
-@mcp.tool
-async def get_user_daily_summary(day: date) -> DailySummary:
+@mcp.tool(annotations={"readOnlyHint": True})
+async def get_user_daily_summary(day: date) -> DailySummaryView:
     """Get the observed nutrition summary for one local calendar day."""
-    return await DiaryService(_get_gateway()).get_daily_summary(day)
+    summary = await DiaryService(_get_gateway()).get_daily_summary(day)
+    return to_view(DailySummaryView, summary)
 
 
-@mcp.tool
-async def get_user_consumed_items(day: date) -> ConsumedItems:
+@mcp.tool(annotations={"readOnlyHint": True})
+async def get_user_consumed_items(day: date) -> ConsumedItemsView:
     """Get products, simple products and recipe portions logged for one day."""
-    return await DiaryService(_get_gateway()).get_consumed_items(day)
+    items = await DiaryService(_get_gateway()).get_consumed_items(day)
+    return to_view(ConsumedItemsView, items)
 
 
-@mcp.tool
+@mcp.tool(annotations={"readOnlyHint": True})
 async def search_products(
     query: str,
     sex: str,
     countries: str,
     locales: str | None = None,
-) -> list[ProductSearchResult]:
+) -> list[ProductSearchResultView]:
     """Search observed YAZIO products; sex and countries are required upstream."""
-    return await _get_gateway().search_products(
+    results = await _get_gateway().search_products(
         query,
         sex=sex,
         countries=countries,
         locales=locales,
     )
+    return [to_view(ProductSearchResultView, result) for result in results]
 
 
-@mcp.tool
-async def get_product(product_id: str) -> Product:
+@mcp.tool(annotations={"readOnlyHint": True})
+async def get_product(product_id: str) -> ProductView:
     """Get observed details and per-base-unit nutrients for one YAZIO product."""
-    return await _get_gateway().get_product(product_id)
+    return to_view(ProductView, await _get_gateway().get_product(product_id))
 
 
 @mcp.tool(
+    tags={WRITE_TAG},
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
         "idempotentHint": False,
         "openWorldHint": True,
-    }
+    },
 )
 async def add_consumed_product(
     product_id: Annotated[str, Field(min_length=1)],
@@ -141,12 +156,13 @@ async def add_consumed_product(
 
 
 @mcp.tool(
+    tags={WRITE_TAG},
     annotations={
         "readOnlyHint": False,
         "destructiveHint": True,
         "idempotentHint": False,
         "openWorldHint": True,
-    }
+    },
 )
 async def delete_consumed_item(
     day: date,
@@ -167,18 +183,23 @@ async def health_route(_request: Request) -> JSONResponse:
     return JSONResponse(get_health())
 
 
-app = mcp.http_app(path=MCP_PATH)
-
-
 def main() -> None:
-    """Run the MCP server over Streamable HTTP."""
+    """Run the MCP server over stdio, or over local Streamable HTTP."""
     parser = argparse.ArgumentParser(description="Run the YAZIO MCP server")
-    parser.add_argument("--host", default=MCP_HOST)
-    parser.add_argument("--port", default=MCP_PORT, type=int)
-    parser.add_argument("--path", default=MCP_PATH)
+    parser.add_argument("--transport", choices=["stdio", "http"], default="stdio")
+    parser.add_argument("--host", default=MCP_HOST, help="HTTP transport only")
+    parser.add_argument("--port", default=MCP_PORT, type=int, help="HTTP only")
+    parser.add_argument("--path", default=MCP_PATH, help="HTTP transport only")
     args = parser.parse_args()
 
-    mcp.run(transport="http", host=args.host, port=args.port, path=args.path)
+    if ServerSettings().read_only:
+        mcp.disable(tags={WRITE_TAG})
+
+    if args.transport == "http":
+        mcp.run(transport="http", host=args.host, port=args.port, path=args.path)
+    else:
+        # stdout carries the protocol: anything else printed there breaks it.
+        mcp.run(transport="stdio", show_banner=False)
 
 
 if __name__ == "__main__":

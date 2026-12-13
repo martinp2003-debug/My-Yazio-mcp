@@ -3,9 +3,9 @@ name = "yazio_mcp"
 version = "0.1.0"
 description = "Unofficial MCP server for the private YAZIO API"
 readme = "README.md"
-authors = [
-    { name = "martinp2003-debug", email = "martin.potier@student-cs.fr" }
-]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "martinp2003-debug" }]
 requires-python = ">=3.10"
 dependencies = [
     "fastmcp>=4,<5",

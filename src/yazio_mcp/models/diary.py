@@ -93,7 +93,13 @@ class ConsumedProduct(YazioResponseModel):
 
 
 class SimpleProduct(YazioResponseModel):
-    """A simple diary entry whose fields are not yet documented."""
+    """A quick entry: a name and the nutrient totals actually eaten."""
+
+    id: str | None = None
+    name: str | None = None
+    date: YazioLocalDateTime | None = None
+    daytime: str | None = None
+    nutrients: dict[str, float | None] | None = None
 
 
 class ConsumedRecipePortion(YazioResponseModel):
