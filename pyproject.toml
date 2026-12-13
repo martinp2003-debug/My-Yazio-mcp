@@ -1,12 +1,18 @@
 [project]
-name = "yazio_mcp"
+name = "yazio-mcp"
 version = "0.1.0"
-description = "Unofficial MCP server for the private YAZIO API"
+description = "Unofficial MCP server to log meals and read your YAZIO food diary"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "martinp2003-debug" }]
 requires-python = ">=3.11"
+keywords = ["mcp", "yazio", "nutrition", "food-diary", "claude"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python :: 3",
+    "Typing :: Typed",
+]
 dependencies = [
     "fastmcp>=4,<5",
     "httpx>=0.28,<1",
@@ -14,6 +20,10 @@ dependencies = [
     "pydantic-settings>=2,<3",
     "starlette>=0.40,<2",
 ]
+
+[project.urls]
+Repository = "https://github.com/martinp2003-debug/My-Yazio-mcp"
+Issues = "https://github.com/martinp2003-debug/My-Yazio-mcp/issues"
 
 [project.scripts]
 yazio-mcp = "yazio_mcp.server:main"

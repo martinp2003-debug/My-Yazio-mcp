@@ -101,8 +101,10 @@ changement qui la contredit.
 
 ### Phase 8 — Publication
 
-- Publication de `yazio-mcp` sur PyPI par Trusted Publishing, après accord
-  explicite de l’utilisateur.
+- Pousser un tag `vX.Y.Z` identique à la version de `pyproject.toml` publie sur
+  PyPI par Trusted Publishing (`release.yml`). Ne jamais pousser ce tag sans
+  accord explicite : un numéro de version ne peut pas être réutilisé.
+- Avant chaque publication : `uv run pytest -m live` sur le compte de test.
 
 L’agent qui utilisera ce serveur est un projet séparé.
 
