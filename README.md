@@ -78,7 +78,15 @@ uv run pre-commit run --all-files
 uv run pytest
 ```
 
-Tests never contact YAZIO. To try the tools by hand, start the server over HTTP
+These tests never contact YAZIO. The live ones do: they add entries to the diary
+and delete them, so use a dedicated account and repeat its email in
+`YAZIO_TEST_ACCOUNT`. Without that, only the live read test runs.
+
+```bash
+uv run pytest -m live
+```
+
+To try the tools by hand, start the server over HTTP
 and point MCP Inspector at `http://127.0.0.1:8000/mcp`:
 
 ```bash
