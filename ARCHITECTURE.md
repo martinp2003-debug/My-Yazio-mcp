@@ -1,91 +1,112 @@
 # Architecture
 
-## Overview
-
 ```mermaid
 flowchart LR
-    A[MCP client<br/>Claude Desktop / Code] <-->|stdio| B[server.py<br/>FastMCP tools]
-    B --> C[services/<br/>use cases]
-    C --> D[ports/<br/>YazioGateway]
-    E[adapters/<br/>YazioHttpClient] -.->|implements| D
-    E <-->|HTTPS / JSON| F[Private YAZIO<br/>v22 API]
-    B --> V[views.py<br/>allow-list]
+    subgraph client["CLIENT"]
+        claude["Claude<br/>Desktop or Code"]
+    end
+
+    subgraph server["YAZIO-MCP SERVER"]
+        direction LR
+        tools["<b>Tools</b><br/>server.py"]
+        views["<b>Views</b><br/>what Claude may see"]
+        services["<b>Services</b><br/>diary rules"]
+        adapter["<b>Adapter</b><br/>speaks YAZIO's HTTP"]
+        models["<b>Models</b><br/>shape of YAZIO data"]
+    end
+
+    subgraph external["EXTERNAL"]
+        yazio["YAZIO API<br/>private, v22"]
+    end
+
+    claude <-->|stdio| tools
+    tools --> services
+    services -->|YazioGateway| adapter
+    adapter <-->|HTTPS| yazio
+    tools -.->|filter output| views
+    services -.-> models
+    adapter -.->|validate| models
+
+    classDef blue fill:#a5d8ff,stroke:#1971c2,color:#1e1e1e
+    classDef purple fill:#eebefa,stroke:#9c36b5,color:#1e1e1e
+    classDef teal fill:#99e9f2,stroke:#0c8599,color:#1e1e1e
+    classDef orange fill:#ffd8a8,stroke:#e8590c,color:#1e1e1e
+    classDef yellow fill:#ffec99,stroke:#e67700,color:#1e1e1e
+    classDef green fill:#b2f2bb,stroke:#2f9e44,color:#1e1e1e
+    class claude blue
+    class tools,views purple
+    class services teal
+    class adapter orange
+    class models yellow
+    class yazio green
+    style client fill:#e7f5ff,stroke:#1971c2,color:#1971c2
+    style server fill:#f8f9fa,stroke:#868e96,color:#495057
+    style external fill:#ebfbee,stroke:#2f9e44,color:#2f9e44
 ```
 
-The client starts the server as a child process and stops it. Every exchange is
-a request followed by a response: the server never starts a conversation, and a
-change made in the YAZIO app is only seen at the next read.
+Solid arrows are calls; dotted arrows are data definitions being used. Reads
+with no extra rule, such as `get_user`, go from the tool straight to the adapter.
 
-| Part | Responsibility |
+## Example: logging a product
+
+```mermaid
+sequenceDiagram
+    participant C as Claude
+    participant T as Tool
+    participant S as Service
+    participant A as Adapter
+    participant Y as YAZIO
+    C->>T: add_consumed_product
+    T->>S: add this product
+    S->>A: add_consumed_product(item)
+    A->>Y: POST /user/consumed-items
+    Y-->>A: 204
+    S->>A: get_user_consumed_items(day)
+    A->>Y: GET /user/consumed-items
+    Y-->>A: diary
+    A-->>S: diary
+    S-->>T: entry found, verified
+    T-->>C: result
+```
+
+## What the adapter is for
+
+The adapter translates between our code and YAZIO, like a power adapter between
+a plug and a foreign socket. The service asks to "add this product"; the adapter
+knows the URL, the login, the JSON format and the error codes.
+
+The plug's shape is `YazioGateway`, in `ports/`: the list of operations a
+service may ask for. Anything that offers them fits:
+
+| Plugged in | Used for |
 |---|---|
-| `server.py` | Declares the tools and starts the server; no YAZIO logic |
-| `views.py` | Declares the only fields the model may see |
-| `services/` | Use cases, such as writing and then reading back |
-| `ports/` | The interface services depend on, so tests can fake it |
-| `adapters/` | HTTP, OAuth and error translation |
-| `models/` | YAZIO payloads, validated with Pydantic |
-| `config.py` | Settings from the environment or `.env` |
+| `YazioHttpClient` | The real YAZIO API |
+| `FakeYazioGateway` | Tests, with no network or account |
 
-## Decisions
+If YAZIO changes its API, the fix should stay in the adapter and the models.
 
-### stdio by default
+## Rules
 
-One user on one machine needs no open port and no server authentication. Logs
-must go to stderr, because stdout carries the protocol.
+- **stdout is reserved for MCP.** Logs go to stderr.
+- **HTTP mode is for local development.** It has no authentication, so never
+  expose it.
+- **Models accept unknown fields; views drop them.** New private YAZIO data stays
+  hidden until it is added to a view.
+- **Writes are read back**, because YAZIO can acknowledge a request that changed
+  nothing.
+- **A write that times out is not retried**: it could log the meal twice.
+- **Errors never contain** credentials or response bodies.
 
-`--transport http` serves `/mcp` and `/health` on `127.0.0.1` for development.
-It has **no authentication**: anyone who can reach the port can change the
-diary, so it must not be exposed. Remote hosting would need HTTPS, OAuth and
-safe credential storage, and is out of scope.
+## Known API behaviour
 
-### Tolerant input, strict output
-
-`models/` accept unknown fields, so a YAZIO addition does not break a read.
-`views.py` does the reverse: an undeclared field is dropped, so new private data
-does not reach the model by default. To expose a field, add it to a view.
-
-### Writes
-
-- Write tools are available by default. `YAZIO_READ_ONLY=true` removes them, and
-  calling one then fails. Confirming each action is up to the MCP client.
-- A write is read back before it is reported as successful, because YAZIO can
-  acknowledge a request that changed nothing.
-- A write is retried only after a 401. After a timeout the outcome is unknown,
-  and a retry could log the meal twice.
-
-### Credentials
-
-Users set them in the `env` block of the client's configuration; `.env` is for
-development. Access tokens stay in memory, are renewed before they expire, and a
-lock prevents concurrent renewals. Errors name the faulty variable, never its
-value, and never include a response body.
-
-## What is known about the API
-
-Nothing here is a stable contract. Sources: our own observations and the
+Observed, not guaranteed. See also the
 [community specification](https://github.com/yazio-community/yazio-api-specification).
 
-- The `User-Agent` must name an accepted app version, otherwise YAZIO answers
-  `version_blocked`.
-- Product nutrients are per **one** base unit (gram or millilitre), not per 100.
-- `daytime` is a meal slot: `breakfast`, `lunch`, `dinner` or `snack`. Passing a
-  date there returns HTTP 400.
-- An entry's `date` is a local timestamp without a time zone.
-- For an amount in grams, the app sends `serving: "gram"` and a
-  `serving_quantity` equal to the amount.
-- The app's widget is cached: an added entry may only show after a restart.
-- A deletion names one id, as a string, under its bucket.
+- An outdated `User-Agent` returns `version_blocked`.
+- Nutrients are per **one** gram or millilitre, not per 100.
+- `daytime` is `breakfast`, `lunch`, `dinner` or `snack`.
+- Entry dates are local timestamps without a time zone.
+- For grams, send `serving: "gram"` and `serving_quantity` equal to the amount.
+- The app may need a restart to show a new entry.
 
-Validated on a real account: the five reads and adding a product. **Not yet
-validated:** deletion.
-
-Traffic captures contain OAuth tokens and health data: never commit or share
-them.
-
-## Planned
-
-- Quick entries: a name, calories and macros, without a product.
-- Search without `sex` and `countries`, read from the profile instead.
-- Servings converted to a base-unit amount by the server.
-- Optional date and time, defaulting to now.
-- Opt-in live tests on a dedicated account, then a PyPI release.
+Deletion has not been validated on a real account yet.
